@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { Sheet } from "konsta/react";
 import { Zap } from "lucide-react";
 import { cx } from "@/utils/cx";
+import { track } from "@/lib/analytics";
 
 /**
  * Shared "Find my data" entry drawer (name + zip → /finding-your-data) used by `/` and `/landing`.
@@ -221,6 +222,7 @@ export function FindMyDataDrawer({
         }),
       );
 
+      track("scan_started", { flow: "find_my_data" });
       navigate("/finding-your-data");
     },
     [firstName, lastName, zipCode, zipLocation, isFormValid, navigate],

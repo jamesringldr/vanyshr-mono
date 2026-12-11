@@ -1,0 +1,57 @@
+import posthog from "posthog-js";
+
+const key = import.meta.env.VITE_POSTHOG_KEY;
+
+// Query strings, hashes and path IDs here carry emails, auth tokens and scan/user IDs.
+function scrubUrl(value: string): string {
+    return value
+        .split(/[?#]/)[0]
+        .replace(/\/(welcome|pre-profile|finding-your-data|invite\/loading)\/[^/]+/, "/$1/:id")
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ":id");
+}
+
+function scrub(props: Record<string, unknown>) {
+    for (const [name, value] of Object.entries(props)) {
+        if (name === "title" || name.endsWith("_title")) delete props[name];
+        else if (typeof value === "string" && /url|pathname|referrer/i.test(name)) props[name] = scrubUrl(value);
+        else if (value && typeof value === "object") scrub(value as Record<string, unknown>);
+    }
+}
+
+export function initAnalytics() {
+    if (!key) return;
+    posthog.init(key, {
+        api_host: "https://us.i.posthog.com",
+        capture_pageview: "history_change",
+        // The app renders people's personal data, so nothing is read from the DOM.
+        autocapture: false,
+        disable_session_recording: true,
+        capture_heatmaps: false,
+        capture_dead_clicks: false,
+        capture_exceptions: false,
+        capture_performance: false,
+        // The flags request skips before_send and would send the raw first-visit URL.
+        advanced_disable_flags: true,
+        // These apply to what the SDK stores in the cookie shared with vanyshr.com.
+        disable_capture_url_hashes: true,
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: ["email", "profile_id", "token", "code", "next"],
+        before_send: (event) => {
+            if (event) {
+                scrub(event.properties);
+                if (event.$set) scrub(event.$set);
+                if (event.$set_once) scrub(event.$set_once);
+            }
+            return event;
+        },
+    });
+}
+
+export function track(event: string, props?: Record<string, string>) {
+    if (key) posthog.capture(event, props);
+}
+
+/** Pass the auth user ID only, never an email or name. */
+export function identifyUser(userId: string) {
+    if (key) posthog.identify(userId);
+}

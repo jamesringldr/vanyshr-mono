@@ -1,3 +1,4 @@
+import { track } from "@/lib/analytics";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -52,6 +53,7 @@ export function SelfScanEntryPage() {
     sessionStorage.setItem("pendingScanId", data.id);
     sessionStorage.setItem("pilotScanFields", JSON.stringify(fields));
     setIsDrawerOpen(false);
+    track("scan_started", { flow: "self_scan" });
     navigate("/self-scan/splash");
   }
 
