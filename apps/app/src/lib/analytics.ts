@@ -18,9 +18,20 @@ function scrub(props: Record<string, unknown>) {
     }
 }
 
+// The landing page's QR code passes the desktop visitor's ID, so both devices count as one person.
+function handoffId(): string | undefined {
+    const id = new URLSearchParams(window.location.search).get("ph_id");
+    if (!id || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return;
+    // Bootstrapping would overwrite someone already signed in on this phone.
+    if (decodeURIComponent(document.cookie).includes('"$user_state":"identified"')) return;
+    return id;
+}
+
 export function initAnalytics() {
     if (!key) return;
+    const distinctID = handoffId();
     posthog.init(key, {
+        bootstrap: distinctID ? { distinctID } : undefined,
         api_host: "https://us.i.posthog.com",
         capture_pageview: "history_change",
         // The app renders people's personal data, so nothing is read from the DOM.
