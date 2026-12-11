@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import type { Session } from "@supabase/supabase-js";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { identifyUser, track } from "@/lib/analytics";
 
 /**
  * Validates the `next` redirect parameter for safety.
@@ -55,6 +56,8 @@ export function AuthCallback() {
         async function finish(session: Session) {
             if (handled.current || cancelled) return;
             handled.current = true;
+            identifyUser(session.user.id);
+            track("signed_in");
 
             const params = new URLSearchParams(window.location.search);
             const meta = session.user.user_metadata as Record<string, unknown> | undefined;
