@@ -6,7 +6,10 @@ import { RouteProvider, ThemeProvider } from "@vanyshr/ui";
 import App from "./App";
 import { BetaModalProvider } from "./components/BetaModalContext";
 import { DevToolbar } from "./components/DevToolbar";
+import { initAnalytics } from "./lib/analytics";
 import "./index.css";
+
+initAnalytics();
 
 const appTree = (
     <KonstaProvider theme="ios" dark={false}>

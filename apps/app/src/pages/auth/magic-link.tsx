@@ -4,6 +4,7 @@ import PrimaryIconOutline from "@vanyshr/ui/assets/PrimaryIcon-outline.png";
 import { Mail, Check, Zap, Key } from "lucide-react";
 import { cx } from "@/utils/cx";
 import { supabase } from "@/lib/supabase";
+import { track } from "@/lib/analytics";
 
 export function AuthMagicLink() {
     const navigate = useNavigate();
@@ -102,6 +103,7 @@ export function AuthMagicLink() {
             return;
         }
 
+        track("signup_link_requested");
         navigate(`/confirm-email?email=${encodeURIComponent(email.trim())}`);
     };
 
