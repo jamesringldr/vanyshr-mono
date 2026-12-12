@@ -51,12 +51,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: pnpm
 
-      # No --frozen-lockfile, and no setup-node cache: pnpm-lock.yaml is
-      # gitignored in this repo (.gitignore:4), so neither the install nor the
-      # cache key has a lockfile to work from on a clean checkout. Both would
-      # fail outright. Add them together the day the lockfile is committed.
-      - run: pnpm install
+      - run: pnpm install --frozen-lockfile
 
       - name: type-check
         run: pnpm type-check
