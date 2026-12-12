@@ -210,7 +210,7 @@ TableHead.displayName = "TableHead";
 
 interface TableRowProps<T extends object>
     extends AriaRowProps<T>,
-        Omit<ComponentPropsWithRef<"tr">, "children" | "className" | "onClick" | "slot" | "style" | "id"> {
+        Omit<ComponentPropsWithRef<"tr">, "children" | "className" | "onClick" | "onBlur" | "onFocus" | "slot" | "style" | "id"> {
     highlightSelectedRow?: boolean;
 }
 
