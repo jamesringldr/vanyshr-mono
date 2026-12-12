@@ -30,9 +30,12 @@ Types: `feat`, `fix`, `chore`, `refactor`, `style`, `docs`
 ### Merging to production
 Only merge `staging` → `main` when explicitly instructed by the user. Never suggest or initiate this automatically.
 
+### Lockfile
+Always commit `pnpm-lock.yaml` together with any `package.json` dependency change.
+CI installs with `--frozen-lockfile` and fails if the two disagree.
+
 ### Never commit
 - `.env.local` or any file containing secrets
-- `pnpm-lock.yaml` (it is gitignored intentionally for now)
 - Build output (`dist/`, `.turbo/`)
 
 ## Stack
