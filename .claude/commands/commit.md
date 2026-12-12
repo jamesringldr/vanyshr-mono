@@ -38,7 +38,7 @@ Do NOT flag for either doc: UI/style changes, copy tweaks, bug fixes, internal r
 ## Step 3 — Stage and commit
 
 - Stage only the modified tracked files by name — never use `git add -A` or `git add .`
-- Do NOT stage: `.env.local`, `pnpm-lock.yaml`, `dist/`, `.turbo/`
+- Do NOT stage: `.env.local`, `dist/`, `.turbo/`
 - Draft a commit message following the project format:
   ```
   <type>: <short description>
