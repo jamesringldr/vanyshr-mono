@@ -12,37 +12,48 @@ Two checks:
   behind  main has commits touching supabase/functions/** or config.toml that
           no successful Deploy Functions run has shipped. A deploy was missed.
 
-  ahead   a function was updated more recently than any successful deploy run.
-          Something deployed outside CI — a hand deploy, from an unknown source.
+  ahead   a deployed function's code differs from main. Something deployed
+          outside CI — a hand deploy, from an unknown source.
 
-Needs SUPABASE_ACCESS_TOKEN, PROJECT_REF, and gh authenticated.
+"Ahead" compares the code itself, not timestamps. It used to compare the last
+update time against the last CI deploy, which raised a standing alarm for a
+hand deploy of identical code (summary-scan, Oct 2026) that could never clear
+without another deploy.
+
+Needs the supabase CLI, SUPABASE_ACCESS_TOKEN, PROJECT_REF, and gh authenticated.
 """
 import json
 import os
 import subprocess
 import sys
-import time
-import urllib.request
-from datetime import datetime, timezone
+import tempfile
+from pathlib import Path
 
 WATCHED = ("supabase/functions/", "supabase/config.toml")
-AHEAD_GRACE_SECONDS = 1800  # a CI deploy finishes well inside 30 min of its run
 
 
 def sh(*args: str) -> str:
     return subprocess.run(args, capture_output=True, text=True, check=True).stdout.strip()
 
 
-def api(path: str):
-    req = urllib.request.Request(
-        f"https://api.supabase.com/v1{path}",
-        headers={
-            "Authorization": f"Bearer {os.environ['SUPABASE_ACCESS_TOKEN']}",
-            "User-Agent": "vanyshr-ci",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+def differing_files(ref: str, slug: str, repo_root: Path) -> list[str]:
+    """Download one deployed function and list files whose content differs from the repo."""
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "supabase").mkdir()
+        (Path(tmp) / "supabase" / "config.toml").write_text('project_id = "drift-check"\n')
+        subprocess.run(
+            ["supabase", "functions", "download", slug, "--project-ref", ref, "--use-api"],
+            cwd=tmp, capture_output=True, text=True, check=True,
+        )
+        base = Path(tmp) / "supabase" / "functions"
+        out = []
+        for f in sorted(p for p in base.rglob("*") if p.is_file()):
+            rel = f.relative_to(base)
+            mine = repo_root / "supabase" / "functions" / rel
+            # Line endings are not a code difference.
+            if not mine.is_file() or f.read_bytes().replace(b"\r\n", b"\n") != mine.read_bytes().replace(b"\r\n", b"\n"):
+                out.append(str(rel))
+        return out
 
 
 def main() -> int:
@@ -61,7 +72,6 @@ def main() -> int:
 
     last = runs[0]
     deployed_sha = last["head_sha"]
-    deployed_at = datetime.fromisoformat(last["updated_at"].replace("Z", "+00:00")).timestamp()
 
     print(f"main            {main_sha[:7]}")
     print(f"last deployed   {deployed_sha[:7]}  (run {last['id']}, {last['updated_at']})")
@@ -80,23 +90,19 @@ def main() -> int:
         else:
             print("  (main has moved, but not in a way that affects functions)")
 
-    # --- ahead: something deployed outside CI -------------------------------
-    fns = api(f"/projects/{ref}/functions")
+    # --- ahead: deployed code that is not what main has --------------------
+    deployed = {f["slug"] for f in json.loads(sh("supabase", "functions", "list", "--project-ref", ref, "-o", "json"))}
     local = {
         d for d in os.listdir("supabase/functions")
         if os.path.isdir(f"supabase/functions/{d}") and not d.startswith("_")
     }
+    repo_root = Path.cwd()
     rogue = []
-    for f in fns:
-        if f["slug"] not in local:
-            continue  # from vanyshr-admin or hand-deployed; not ours to police
-        updated = f["updated_at"] / 1000
-        if updated > deployed_at + AHEAD_GRACE_SECONDS:
-            mins = int((updated - deployed_at) // 60)
-            rogue.append(f"    {f['slug']} (v{f['version']}, {mins} min after the last CI deploy)")
+    for slug in sorted(deployed & local):  # others are from vanyshr-admin or hand-deployed; not ours to police
+        rogue += [f"    {slug}: {rel}" for rel in differing_files(ref, slug, repo_root)]
     if rogue:
         problems.append(
-            "DEPLOYED OUTSIDE CI — updated after the last successful run, source unknown:\n"
+            "DEPLOYED CODE DIFFERS FROM MAIN — a hand deploy from an unknown source:\n"
             + "\n".join(rogue)
         )
 
@@ -107,7 +113,7 @@ def main() -> int:
         print("\n  Fix by merging to main (CI deploys) or re-running Deploy Functions.")
         return 1
 
-    print(f"\n✓ no drift — all {len(local)} functions match main")
+    print(f"\n✓ no drift — all {len(deployed & local)} deployed functions match main")
     return 0
 
 
